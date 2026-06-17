@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  # Rust Gateway checks
+  rust-gateway:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Set up Rust
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy, rustfmt
+
+    - name: Rust Cache
+      uses: Swatinem/rust-cache@v2
+      with:
+        workspaces: backend/gateway
+
+    - name: Check formatting
+      run: cd backend/gateway && cargo fmt --check
+
+    - name: Run Clippy linter
+      run: cd backend/gateway && cargo clippy -- -D warnings
+
+    - name: Run tests
+      run: cd backend/gateway && cargo test
+
+  # Python Agents checks
+  python-agents:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+
+    - name: Install Poetry
+      uses: snok/install-poetry@v1
+      with:
+        virtualenvs-create: true
+        virtualenvs-in-project: true
+
+    - name: Load cached venv
+      id: cached-poetry-dependencies
+      uses: actions/cache@v3
+      with:
+        path: backend/agents/.venv
+        key: venv-${{ runner.os }}-${{ hashFiles('backend/agents/poetry.lock') }}
+
+    - name: Install dependencies
+      if: steps.cached-poetry-dependencies.outputs.cache-hit != 'true'
+      run: cd backend/agents && poetry install --no-interaction --no-root
+
+    - name: Lint with Ruff
+      run: cd backend/agents && poetry run ruff check .
+
+    - name: Check types with Mypy
+      run: cd backend/agents && poetry run mypy .
+
+    - name: Run tests
+      run: cd backend/agents && poetry run pytest
+
+  # iOS Client checks
+  ios-client:
+    runs-on: macos-13
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Set up Xcode
+      uses: maxim-lobanov/setup-xcode@v1
+      with:
+        xcode-version: '15.0'
+
+    - name: Lint Swift
+      run: |
+        brew install swiftlint
+        cd ios && swiftlint
+
+    - name: Build and Test iOS Client
+      run: |
+        cd ios
+        xcodebuild test -workspace Soar.xcworkspace -scheme Soar -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.0' -parallel-testing-enabled YES

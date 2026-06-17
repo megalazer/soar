@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package soar.search;
+
+import "soar/common.proto";
+
+service SearchService {
+  rpc SearchFlights (SearchRequest) returns (stream SearchResponse);
+}
+
+message SearchRequest {
+  string request_id = 1;
+  string user_id = 2;
+  string origin_code = 3;
+  string destination_code = 4;
+  string departure_date = 5; // YYYY-MM-DD
+  optional string return_date = 6;    // YYYY-MM-DD
+  string cabin_class = 7;    // "economy" | "business" | etc.
+  int32 passengers_count = 8;
+  repeated string connected_airlines = 9; // list of user's connected airlines
+}
+
+message SearchResponse {
+  string provider = 1; // "aa" | "ua" | "dl" | "duffel"
+  repeated soar.common.FlightOption flight_options = 2;
+  bool is_completed = 3;
+  string status_message = 4;
+}

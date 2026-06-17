@@ -1,0 +1,36 @@
+name: iOS Distribution
+
+on:
+  push:
+    tags:
+      - 'ios-v*'
+
+jobs:
+  release-ios:
+    runs-on: macos-13
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Set up Xcode
+      uses: maxim-lobanov/setup-xcode@v1
+      with:
+        xcode-version: '15.0'
+
+    - name: Install fastlane
+      run: brew install fastlane
+
+    - name: Fetch certificates and provisioning profiles
+      env:
+        MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+        FASTLANE_PASSWORD: ${{ secrets.FASTLANE_PASSWORD }}
+      run: |
+        cd ios
+        fastlane match adhoc --readonly
+        fastlane match appstore --readonly
+
+    - name: Build App & Deploy to TestFlight
+      env:
+        APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+      run: |
+        cd ios
+        fastlane beta

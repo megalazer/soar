@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package soar.booking;
+
+import "soar/common.proto";
+
+service BookingService {
+  rpc BookFlight (BookingRequest) returns (stream BookingResponse);
+}
+
+message BookingRequest {
+  string booking_id = 1;
+  string user_id = 2;
+  soar.common.FlightOption selected_option = 3;
+  soar.common.Passenger passenger = 4;
+  string payment_method_id = 5; // Stripe payment method token
+  bool use_miles = 6;
+}
+
+message BookingResponse {
+  string booking_id = 1;
+  string status = 2; // "initiated" | "authenticating" | "payment_processing" | "confirming" | "succeeded" | "failed"
+  string progress_percentage = 3;
+  string status_message = 4;
+  optional string pnr = 5;
+  optional string booking_reference = 6;
+  optional bytes boarding_pass_pdf = 7;
+  optional string qr_code_content = 8;
+  optional string error_message = 9;
+}

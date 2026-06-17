@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  # Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: soar-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: soar
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Cache & Queues
+  redis:
+    image: redis:7-alpine
+    container_name: soar-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Temporal (Workflow Engine)
+  temporal:
+    image: temporalio/admin-tools:1.22.4
+    container_name: soar-temporal
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - DB=postgresql
+      - DB_PORT=5432
+      - POSTGRES_USER=postgres
+      - POSTGRES_PWD=password
+      - POSTGRES_SEEDS=postgres
+    ports:
+      - "7233:7233"
+    entrypoint: /bin/bash
+    command: -c "temporal server start-dev --db-filename /var/lib/temporal/sqlite.db --ip 0.0.0.0"
+    volumes:
+      - temporal_data:/var/lib/temporal
+
+  temporal-ui:
+    image: temporalio/ui:2.20.0
+    container_name: soar-temporal-ui
+    depends_on:
+      - temporal
+    ports:
+      - "8080:8080"
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+
+  # Local Browser Pool for testing
+  browser-node:
+    image: mcr.microsoft.com/playwright:v1.40.0-jammy
+    container_name: soar-browser-node
+    ports:
+      - "9222:9222"
+    command: npx playwright run-server --port 9222 --path /playwright
+
+volumes:
+  postgres_data:
+  redis_data:
+  temporal_data:
